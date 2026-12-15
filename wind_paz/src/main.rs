@@ -131,8 +131,6 @@ fn find_game_exe() -> Option<PathBuf> {
     }
 
     let candidate_names = [
-        "WindRP_ru.exe",
-        "WindRP_unpacked.exe",
         "WindRP.exe",
     ];
 
@@ -219,14 +217,14 @@ fn load_crypto() -> ([[u32; 256]; 4], Vec<[u8; 32]>) {
 
 fn find_base_dir() -> PathBuf {
     if let Ok(cwd) = env::current_dir() {
-        if cwd.join("unpacked_scr2").exists() || cwd.join("scripts_md").exists() || cwd.join("WindRP_ru.exe").exists() {
+        if cwd.join("unpacked_scr2").exists() || cwd.join("scripts_md").exists() || cwd.join("WindRP.exe").exists() {
             return cwd;
         }
     }
     if let Ok(exe) = env::current_exe() {
         let mut cur = exe.parent();
         while let Some(dir) = cur {
-            if dir.join("unpacked_scr2").exists() || dir.join("scripts_md").exists() || dir.join("WindRP_ru.exe").exists() {
+            if dir.join("unpacked_scr2").exists() || dir.join("scripts_md").exists() || dir.join("WindRP.exe").exists() {
                 return dir.to_path_buf();
             }
             cur = dir.parent();
@@ -519,50 +517,20 @@ fn collect_files_recursive(base_dir: &Path, cur_dir: &Path, out: &mut Vec<(Strin
     }
 }
 
-// ---------------------- RU_F Translation & Word Wrap ----------------------
+// ---------------------- Native Shift-JIS Cyrillic & Word Wrap ----------------------
 
-fn apply_ru_f(text: &str) -> String {
+fn normalize_for_sjis(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for ch in text.chars() {
-        let mapped = match ch {
-            // Special mappings (priority)
-            'Ъ' => '[',
-            'Ь' => ']',
-            'ё' => '`',
-            'э' => ';',
-            'ы' => '|',
-            'я' => '/',
-            'Ы' => '\u{00A1}',
-            'ь' => '&',
-            'ъ' => '+',
-            'Ю' => '%',
-            'ю' => '$',
-            '—' => '#',
-            'Я' => '>',
-            'Ё' => '<',
-            '«' => '^',
-            '»' => '@',
-            'Э' => '=',
-            'Й' => 'J',
-            'й' => 'j',
-
-            // Uppercase cyrillic -> Latin
-            'А' => 'A', 'Б' => 'B', 'В' => 'C', 'Г' => 'D', 'Д' => 'E', 'Е' => 'F',
-            'Ж' => 'G', 'З' => 'H', 'И' => 'I', 'К' => 'K', 'Л' => 'L',
-            'М' => 'M', 'Н' => 'N', 'О' => 'O', 'П' => 'P', 'Р' => 'Q', 'С' => 'R',
-            'Т' => 'S', 'У' => 'T', 'Ф' => 'U', 'Х' => 'V', 'Ц' => 'W', 'Ч' => 'X',
-            'Ш' => 'Y', 'Щ' => 'Z',
-
-            // Lowercase cyrillic -> Latin
-            'а' => 'a', 'б' => 'b', 'в' => 'c', 'г' => 'd', 'д' => 'e', 'е' => 'f',
-            'ж' => 'g', 'з' => 'h', 'и' => 'i', 'к' => 'k', 'л' => 'l',
-            'м' => 'm', 'н' => 'n', 'о' => 'o', 'п' => 'p', 'р' => 'q', 'с' => 'r',
-            'т' => 's', 'у' => 't', 'ф' => 'u', 'х' => 'v', 'ц' => 'w', 'ч' => 'x',
-            'ш' => 'y', 'щ' => 'z',
-
-            _ => ch,
-        };
-        out.push(mapped);
+        match ch {
+            '«' => out.push('≪'),          // Shift-JIS 0x81E1 -> rendered as « by wind_hook
+            '»' => out.push('≫'),          // Shift-JIS 0x81E2 -> rendered as » by wind_hook
+            '—' | '–' => out.push('―'),    // Shift-JIS 0x815C
+            '“' | '”' => out.push('"'),
+            '‘' | '’' => out.push('\''),
+            '\u{00A0}' => out.push(' '),
+            _ => out.push(ch),
+        }
     }
     out
 }
@@ -851,8 +819,8 @@ fn import_md(md_dir: &Path, scr_template_dir: &Path, out_scr_dir: &Path, wrap_li
             if let Some((id, voice, speaker, _orig_text)) = parse_mis_line(line) {
                 if let Some(ru_text) = translations.get(id) {
                     let wrapped = wrap_text(ru_text, wrap_limit);
-                    let ruf_converted = apply_ru_f(&wrapped);
-                    new_lines.push(format!(".message\t{}\t{}\t{}\t{}", id, voice, speaker, ruf_converted));
+                    let sjis_text = normalize_for_sjis(&wrapped);
+                    new_lines.push(format!(".message\t{}\t{}\t{}\t{}", id, voice, speaker, sjis_text));
                     file_imported_count += 1;
                 } else {
                     new_lines.push(line.clone());
@@ -874,8 +842,8 @@ fn import_md(md_dir: &Path, scr_template_dir: &Path, out_scr_dir: &Path, wrap_li
                     };
 
                     if let Some(ru_opt) = translations.get(&sel_id) {
-                        let ruf_opt = apply_ru_f(ru_opt.trim());
-                        new_parts.push(format!("{}:{}", ruf_opt, label));
+                        let sjis_opt = normalize_for_sjis(ru_opt.trim());
+                        new_parts.push(format!("{}:{}", sjis_opt, label));
                         file_imported_count += 1;
                     } else {
                         new_parts.push(opt.to_string());

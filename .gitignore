@@ -1,28 +1,35 @@
+# Original game files (never commit)
 /NE
 /save
-/scripts_md
-/unpacked_scr2
 bg.paz
 bg1.paz
+bg2.paz
 bgm.paz
 mov.paz
 ogg.dll
 report.txt
 scr.paz
 scr1.paz
+scr2.paz
+scr2.paz.bak
 se.paz
 st.paz
 sys.paz
 sys1.paz
-uif_log.log
 uninst.exe
 Uninst.isu
 voice.paz
 vorbis.dll
 WindRP.chm
 WindRP.exe
-scr2.paz.bak
 
-
-
-bg2.paz
+# Build artifacts, logs & temp directories
+/Sborka/_tmp/
+/Sborka/orig_graphics/
+/unpacked_scr2/
+/scripts_md/
+/__pycache__/
+*.log
+*.bak
+Новая папка/
+/Sborka/scripts_md
