@@ -13,6 +13,7 @@ static HMODULE g_self_module = NULL;
 static int g_patches_installed = 0;
 
 static wchar_t g_font_face[LF_FACESIZE] = L"Segoe UI";
+static wchar_t g_dialog_face[LF_FACESIZE];
 static wchar_t g_window_title[128] = L"Ветер: Дыхание сердца";
 static int g_font_scale = 85;       /* percent, applied to -abs(cHeight) */
 static int g_font_weight = 0;       /* 0 = keep engine weight, or e.g. 500/600 */
@@ -107,6 +108,27 @@ static void load_config_and_fonts(void) {
 
     if (g_font_scale < 50 || g_font_scale > 200) g_font_scale = 85;
 
+    // The first menu can precede any dialogue (e.g. skip prologue).
+    wcscpy(g_dialog_face, g_font_face);
+    if (!g_force_face) {
+        wchar_t params[MAX_PATH];
+        if (wcslen(dir_path) + 20 < MAX_PATH) {
+            swprintf(params, MAX_PATH, L"%lssave\\sysparams.txt", dir_path);
+            FILE *fp = _wfopen(params, L"r");
+            if (fp) {
+                char line[256];
+                while (fgets(line, sizeof(line), fp)) {
+                    if (strncmp(line, "fontname\t", 9)) continue;
+                    line[strcspn(line, "\r\n")] = 0;
+                    if (line[9] && (unsigned char)line[9] < 128)
+                        MultiByteToWideChar(CP_ACP, 0, line + 9, -1, g_dialog_face, LF_FACESIZE);
+                    break;
+                }
+                fclose(fp);
+            }
+        }
+    }
+
     if (font_file[0] != L'\0') {
         wchar_t full_font[MAX_PATH] = {0};
         wcscpy(full_font, dir_path);
@@ -163,6 +185,7 @@ static HFONT WINAPI hook_CreateFontA(
         if (MultiByteToWideChar(CP_ACP, 0, pszFaceName, -1, face_w, LF_FACESIZE) == 0) {
             wcsncpy(face_w, g_font_face, LF_FACESIZE - 1);
         }
+        wcscpy(g_dialog_face, face_w);
     }
 
     /* Use negative height (character height without empty internal leading) + scale */
@@ -248,6 +271,8 @@ static HWND WINAPI hook_CreateWindowExA(
     return hwnd;
 }
 
+#include "choice_text.h"
+
 void __stdcall install_runtime_patches(void) {
     if (g_patches_installed) return;
     g_patches_installed = 1;
@@ -262,6 +287,7 @@ void __stdcall install_runtime_patches(void) {
     }
 
     load_config_and_fonts();
+    install_choice_text();
 
     /* 1. Patch IAT entries */
     patch_iat(ADDR_IAT_CreateFontA, (void*)hook_CreateFontA, (void**)&g_orig_CreateFontA);

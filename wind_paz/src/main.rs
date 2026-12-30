@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::env;
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -752,6 +752,7 @@ fn export_md(en_dir: &Path, jp1_dir: &Path, jp0_dir: &Path, out_dir: &Path) {
 
 fn parse_md_table(md_content: &str) -> HashMap<String, String> {
     let mut map = HashMap::new();
+    let mut menu = 0;
     for line in md_content.lines() {
         let trimmed = line.trim();
         if !trimmed.starts_with('|') || !trimmed.ends_with('|') {
@@ -764,14 +765,33 @@ fn parse_md_table(md_content: &str) -> HashMap<String, String> {
             if id.is_empty() || id == "ID" || id.starts_with(':') || id.starts_with("---") {
                 continue;
             }
+            // SELECT_1 starts each new menu, even if its translation is blank.
+            if id == "SELECT_1" {
+                menu += 1;
+            }
             let ru_cell = parts[5].trim();
             if !ru_cell.is_empty() {
                 let unescaped = unescape_md_cell(ru_cell);
-                map.insert(id.to_string(), unescaped);
+                let key = if id.starts_with("SELECT_") {
+                    format!("{}:{}", menu, id)
+                } else {
+                    id.to_string()
+                };
+                map.insert(key, unescaped);
             }
         }
     }
     map
+}
+
+#[test]
+fn repeated_choices_keep_their_menu_and_empty_cells() {
+    let rows = parse_md_table("| SELECT_1 | | | | Ужин |\n| SELECT_2 | | | | Кафе |\n| 10 | | | | Утро |\n| SELECT_1 | | | | |\n| SELECT_2 | | | | Спать |");
+    assert_eq!(rows["1:SELECT_1"], "Ужин");
+    assert_eq!(rows["1:SELECT_2"], "Кафе");
+    assert!(!rows.contains_key("2:SELECT_1"));
+    assert_eq!(rows["2:SELECT_2"], "Спать");
+    assert_eq!(rows["10"], "Утро");
 }
 
 fn import_md(md_dir: &Path, scr_template_dir: &Path, out_scr_dir: &Path, wrap_limit: usize) {
@@ -812,12 +832,56 @@ fn import_md(md_dir: &Path, scr_template_dir: &Path, out_scr_dir: &Path, wrap_li
         }
 
         let template_lines = read_lines_sjis(&template_script_path);
+        let mut used_ids: HashSet<u64> = HashSet::new();
+        for line in &template_lines {
+            if let Some((id, _, _, _)) = parse_mis_line(line) {
+                if let Ok(num) = id.parse::<u64>() {
+                    used_ids.insert(num);
+                }
+            }
+        }
         let mut new_lines = Vec::with_capacity(template_lines.len());
         let mut file_imported_count = 0;
+        let mut file_split_count = 0;
+        let mut menu = 0;
 
         for line in &template_lines {
             if let Some((id, voice, speaker, _orig_text)) = parse_mis_line(line) {
                 if let Some(ru_text) = translations.get(id) {
+                    if ru_text.contains("[RAZDEL]") {
+                        let chunks: Vec<&str> = ru_text
+                            .split("[RAZDEL]")
+                            .map(|s| s.trim())
+                            .filter(|s| !s.is_empty())
+                            .collect();
+                        if chunks.len() > 1 {
+                            let base_num = id.parse::<u64>().ok();
+                            let mut next_num = base_num.map(|n| n + 1);
+                            for (idx, chunk) in chunks.iter().enumerate() {
+                                let wrapped = wrap_text(chunk, wrap_limit);
+                                let sjis_text = normalize_for_sjis(&wrapped);
+                                if idx == 0 {
+                                    new_lines.push(format!(".message\t{}\t{}\t{}\t{}", id, voice, speaker, sjis_text));
+                                } else {
+                                    let chunk_id = if let Some(ref mut cur) = next_num {
+                                        while used_ids.contains(cur) {
+                                            *cur += 1;
+                                        }
+                                        let allocated = *cur;
+                                        used_ids.insert(allocated);
+                                        *cur += 1;
+                                        allocated.to_string()
+                                    } else {
+                                        format!("{}_{}", id, idx + 1)
+                                    };
+                                    new_lines.push(format!(".message\t{}\t*\t{}\t{}", chunk_id, speaker, sjis_text));
+                                }
+                            }
+                            file_imported_count += 1;
+                            file_split_count += chunks.len() - 1;
+                            continue;
+                        }
+                    }
                     let wrapped = wrap_text(ru_text, wrap_limit);
                     let sjis_text = normalize_for_sjis(&wrapped);
                     new_lines.push(format!(".message\t{}\t{}\t{}\t{}", id, voice, speaker, sjis_text));
@@ -828,13 +892,14 @@ fn import_md(md_dir: &Path, scr_template_dir: &Path, out_scr_dir: &Path, wrap_li
             } else if line.starts_with(".select\t") || line.starts_with(".select ") {
                 let parts: Vec<&str> = line.split('\t').collect();
                 let mut new_parts = vec![parts[0].to_string()];
+                menu += 1;
                 for (opt_idx, opt) in parts[1..].iter().enumerate() {
                     let opt_trimmed = opt.trim();
                     if opt_trimmed.is_empty() {
                         new_parts.push(String::new());
                         continue;
                     }
-                    let sel_id = format!("SELECT_{}", opt_idx + 1);
+                    let sel_id = format!("{}:SELECT_{}", menu, opt_idx + 1);
                     let (_opt_text, label) = if let Some(colon) = opt_trimmed.rfind(':') {
                         (&opt_trimmed[..colon], &opt_trimmed[colon+1..])
                     } else {
@@ -869,7 +934,11 @@ fn import_md(md_dir: &Path, scr_template_dir: &Path, out_scr_dir: &Path, wrap_li
 
         total_imported_lines += file_imported_count;
         total_files += 1;
-        println!("  [+] Импортирован: {} (вставлено {} переводов) -> {:?}", script_name, file_imported_count, out_script_path.file_name().unwrap());
+        if file_split_count > 0 {
+            println!("  [+] Импортирован: {} (вставлено {} переводов, разделено +{} окон) -> {:?}", script_name, file_imported_count, file_split_count, out_script_path.file_name().unwrap());
+        } else {
+            println!("  [+] Импортирован: {} (вставлено {} переводов) -> {:?}", script_name, file_imported_count, out_script_path.file_name().unwrap());
+        }
     }
 
     println!("\n[+] Импорт завершен! Обработано файлов: {}, всего вставлено переводов: {}", total_files, total_imported_lines);
