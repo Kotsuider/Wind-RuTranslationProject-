@@ -1,8 +1,18 @@
 {
   "manifest_version": 1,
-  "generated_at": "2026-12-31T18:10:52.142Z",
-  "version": "0.1.0",
+  "generated_at": "2026-12-31T18:42:53.607Z",
+  "version": "0.1.1",
   "files": [
+    {
+      "path": "TrnTools/NotoMono-OFL.txt",
+      "sha256": "91259dab470f7c4505874cfa53ecf83a76886d9e8fd31c43d64d382d15c07c97",
+      "size": 4426
+    },
+    {
+      "path": "TrnTools/NotoMono-Regular.ttf",
+      "sha256": "41fd7ccc82375e2a1e47f0cc2c941c14d7c99ba2f57cf69c9f738d07fb257686",
+      "size": 107848
+    },
     {
       "path": "bg3.paz",
       "sha256": "2642e9e2995fef55e184cad8beea25e7f285e4a5dc8685fc48cde84d1745ae4a",

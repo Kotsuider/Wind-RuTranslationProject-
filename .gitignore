@@ -46,6 +46,8 @@ WALKTHROUGH.md
 /TrnTools/*
 !/TrnTools/config.json
 !/TrnTools/manifest.json
+!/TrnTools/NotoMono-Regular.ttf
+!/TrnTools/NotoMono-OFL.txt
 !/TrnTools/ManifestBuilder.exe
 !/TrnTools/UpdateManifest.ps1
 TrnTools/UpdateManifest.ps1

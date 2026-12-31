@@ -1,5 +1,5 @@
 {
-    "version":  "0.1.0",
+    "version":  "0.1.1",
     "game_title":  "Wind -a breath of heart-",
     "check_process":  "WindRP.exe",
     "manifest_url":  "https://raw.githubusercontent.com/Kotsuider/Wind-RuTranslationProject-/main/TrnTools/manifest.json",
@@ -11,8 +11,10 @@
                 ],
     "fixes":  [
                   {
-                      "state":  "false",
-                      "id":  "install_font_cyrillic"
+                      "state":  "true",
+                      "id":  "install_font_cyrillic",
+                      "name":  "Noto Mono (кириллица)",
+                      "file":  "NotoMono-Regular.ttf"
                   }
               ],
     "glagolic":  [
