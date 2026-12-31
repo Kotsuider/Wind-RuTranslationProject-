@@ -1,0 +1,32 @@
+{
+  "manifest_version": 1,
+  "generated_at": "2026-12-31T18:10:52.142Z",
+  "version": "0.1.0",
+  "files": [
+    {
+      "path": "bg3.paz",
+      "sha256": "2642e9e2995fef55e184cad8beea25e7f285e4a5dc8685fc48cde84d1745ae4a",
+      "size": 42604236
+    },
+    {
+      "path": "scr3.paz",
+      "sha256": "7f4037df69c6f37985387de58cefad293490d888a60bfdd4377ee0d1ede6a155",
+      "size": 833804
+    },
+    {
+      "path": "sys2.paz",
+      "sha256": "0586a43260943330ee8bb5acd62e2aff841a22f194f060480e5364faf223b396",
+      "size": 12519092
+    },
+    {
+      "path": "wind_ru.ini",
+      "sha256": "d0b618d1c4aeb9a7c8f9f7d688ac5bed6bf8c856e43eb830a7234b16d70dd648",
+      "size": 218
+    },
+    {
+      "path": "winmm.dll",
+      "sha256": "0c74d28d14d39d77004cd1995f7f456d958f89dd49a028f6dc14308e5df3b90e",
+      "size": 81920
+    }
+  ]
+}

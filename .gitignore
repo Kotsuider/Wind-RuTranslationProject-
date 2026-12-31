@@ -37,3 +37,18 @@ WindRP.exe
 choices.pyw
 WALKTHROUGH.md
 Прохождение.txt
+
+# UniversalUpdater
+!/.manifestignore
+!/ПроверкаОбновленийПеревода.exe
+!/Обновить_Манифест.bat
+!/TrnTools/
+/TrnTools/*
+!/TrnTools/config.json
+!/TrnTools/manifest.json
+!/TrnTools/ManifestBuilder.exe
+!/TrnTools/UpdateManifest.ps1
+TrnTools/UpdateManifest.ps1
+TrnTools/ManifestBuilder.exe
+Обновить_Манифест.bat
+furigana.md

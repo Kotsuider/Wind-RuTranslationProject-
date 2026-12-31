@@ -48,6 +48,19 @@ if %ERRORLEVEL% NEQ 0 (
     exit /b 1
 )
 
+rem Skip the English patch preface after import. Latin-1 preserves every script byte.
+powershell.exe -NoProfile -Command ^
+    "$ErrorActionPreference = 'Stop';" ^
+    "$file = Join-Path $env:BUILD_SCR3 'A001.mis';" ^
+    "$enc = [Text.Encoding]::GetEncoding(28591);" ^
+    "$src = [IO.File]::ReadAllText($file, $enc);" ^
+    "$prefix = '(?m)(?<=^\.label\tnotClear\r\n)\.transition\t0\t\*\t60\r\n\.stage\t\*\tBLACK\.png\t0\t0\r\n\.panel\t10\r\n';" ^
+    "$messages = (2..9 | ForEach-Object { '\.message\t' + $_ + '\t[^\r\n]*\r\n' }) -join '';" ^
+    "$block = [regex]($prefix + $messages + '\.panel\t0\r\n(?=\.playSE\tA3_01001\.ogg\t)');" ^
+    "if ($block.Matches($src).Count -ne 1) { throw 'Unexpected A001 preface' };" ^
+    "[IO.File]::WriteAllText($file, $block.Replace($src, ''), $enc)"
+if errorlevel 1 exit /b 1
+
 echo [*] Packing scr3.paz...
 "%TOOL%" pack "%BUILD_SCR3%" "%OUT_PAZ%"
 if %ERRORLEVEL% NEQ 0 (
@@ -55,5 +68,10 @@ if %ERRORLEVEL% NEQ 0 (
     exit /b 1
 )
 
+if defined WIND_BATCH_BUILD goto :packed
+chcp 65001 >nul
+call "%~dp0..\Обновить_Манифест.bat"
+if errorlevel 1 exit /b 1
+:packed
 echo [OK] Built "%OUT_PAZ%"
 exit /b 0

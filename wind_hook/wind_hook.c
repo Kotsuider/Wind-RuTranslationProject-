@@ -40,6 +40,8 @@ static PFN_CreateWindowExA g_orig_CreateWindowExA = NULL;
 #define ADDR_IAT_GetGlyphOutlineA 0x00499030u
 #define ADDR_IAT_CreateFontA      0x0049903Cu
 #define ADDR_IAT_CreateWindowExA  0x0049928Cu
+#define ADDR_IAT_AppendMenuA      0x004992C8u
+#define ADDR_IAT_MessageBoxA      0x00499318u
 
 #define ADDR_CALL_GetGlyphOutline 0x00451EA7u
 #define ADDR_PATCH_ORIGIN_CHECK   0x00427796u
@@ -271,6 +273,46 @@ static HWND WINAPI hook_CreateWindowExA(
     return hwnd;
 }
 
+/* Only the game's imports are patched. Keep command IDs, submenus and mnemonics. */
+static BOOL WINAPI hook_AppendMenuA(HMENU menu, UINT flags, UINT_PTR id, LPCSTR text) {
+    static const struct { const char *en; LPCWSTR ru; } labels[] = {
+        {"Hide message panel (&H)", L"Скрыть окно текста (&H)"},
+        {"Show message panel (&H)", L"Показать окно текста (&H)"},
+        {"Autoplay mode (&A)",      L"Авточтение (&A)"},
+        {"Skip mode (&K)",          L"Пропуск текста (&K)"},
+        {"Quicksave (&Q)",          L"Быстрое сохранение (&Q)"},
+        {"Save (&S)",               L"Сохранить (&S)"},
+        {"Load (&L)",               L"Загрузить (&L)"},
+        {"Configuration (&C)",      L"Настройки (&C)"},
+        {"Switch display (&F)",     L"Сменить режим экрана (&F)"},
+        {"Help (&H)",               L"Справка (&H)"},
+        {"About... (&A)",           L"Об игре… (&A)"},
+        {"Wind project page (&P)",  L"Сайт проекта Wind (&P)"},
+        {"Game (&G)",               L"Игра (&G)"},
+        {"Main menu (&M)",          L"Главное меню (&M)"},
+        {"Exit program (&X)",       L"Выйти из игры (&X)"},
+        {"Restore application (&R)", L"Восстановить окно (&R)"}
+    };
+    if (text && !(flags & (MF_SEPARATOR | MF_BITMAP | MF_OWNERDRAW))) {
+        /* The English patch pads some captions with spaces. */
+        size_t len = strlen(text);
+        while (len && text[len - 1] == ' ') --len;
+        for (size_t i = 0; i < sizeof(labels) / sizeof(labels[0]); ++i) {
+            if (strlen(labels[i].en) == len && !memcmp(text, labels[i].en, len))
+                return AppendMenuW(menu, flags, id, labels[i].ru);
+        }
+    }
+    return AppendMenuA(menu, flags, id, text);
+}
+
+static int WINAPI hook_MessageBoxA(HWND owner, LPCSTR text, LPCSTR title, UINT type) {
+    if (text && !strcmp(text, "Are you sure you want to exit the game?"))
+        return MessageBoxW(owner, L"Вы действительно хотите выйти из игры?", g_window_title, type);
+    if (text && !strcmp(text, "Are you sure you want to return to the main menu?"))
+        return MessageBoxW(owner, L"Вернуться в главное меню?", g_window_title, type);
+    return MessageBoxA(owner, text, title, type);
+}
+
 #include "choice_text.h"
 
 void __stdcall install_runtime_patches(void) {
@@ -293,6 +335,8 @@ void __stdcall install_runtime_patches(void) {
     patch_iat(ADDR_IAT_CreateFontA, (void*)hook_CreateFontA, (void**)&g_orig_CreateFontA);
     patch_iat(ADDR_IAT_GetGlyphOutlineA, (void*)hook_GetGlyphOutlineA, (void**)&g_orig_GetGlyphOutlineA);
     patch_iat(ADDR_IAT_CreateWindowExA, (void*)hook_CreateWindowExA, (void**)&g_orig_CreateWindowExA);
+    patch_iat(ADDR_IAT_AppendMenuA, (void*)hook_AppendMenuA, NULL);
+    patch_iat(ADDR_IAT_MessageBoxA, (void*)hook_MessageBoxA, NULL);
 
     /* 2. TrueType proportional advance (gmptGlyphOrigin.x + gmCellIncX) */
     const uint8_t* p1 = (const uint8_t*)ADDR_PATCH_ORIGIN_CHECK;

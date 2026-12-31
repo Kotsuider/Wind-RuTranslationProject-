@@ -28,5 +28,10 @@ if %ERRORLEVEL% NEQ 0 (
     exit /b 1
 )
 
+if defined WIND_BATCH_BUILD goto :packed
+chcp 65001 >nul
+call "%~dp0..\Обновить_Манифест.bat"
+if errorlevel 1 exit /b 1
+:packed
 echo [OK] Built "%OUT_PAZ%"
 exit /b 0

@@ -1,2 +1,8 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+/TrnTools/ManifestBuilder.exe binary
+/ПроверкаОбновленийПеревода.exe binary
+/TrnTools/*.json -text
+/wind_ru.ini -text
+*.bat -text whitespace=cr-at-eol
+*.ps1 -text whitespace=cr-at-eol

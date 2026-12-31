@@ -1,6 +1,7 @@
 @echo off
 chcp 65001 >nul
 setlocal
+set "WIND_BATCH_BUILD=1"
 title Wind RU - Build All PAZ Archives
 cd /d "%~dp0"
 
@@ -25,6 +26,9 @@ if %ERRORLEVEL% NEQ 0 goto :fail
 echo.
 
 echo ==================================================
+chcp 65001 >nul
+call "%~dp0..\Обновить_Манифест.bat"
+if errorlevel 1 goto :fail
 echo   [SUCCESS] All ready archives placed in root!
 echo ==================================================
 if /i not "%~1"=="--no-pause" pause

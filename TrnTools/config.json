@@ -1,0 +1,27 @@
+{
+    "version":  "0.1.0",
+    "game_title":  "Wind -a breath of heart-",
+    "check_process":  "WindRP.exe",
+    "manifest_url":  "https://raw.githubusercontent.com/Kotsuider/Wind-RuTranslationProject-/main/TrnTools/manifest.json",
+    "files_base_url":  "https://raw.githubusercontent.com/Kotsuider/Wind-RuTranslationProject-/main",
+    "updater":  [
+                    {
+                        "state":  "true"
+                    }
+                ],
+    "fixes":  [
+                  {
+                      "state":  "false",
+                      "id":  "install_font_cyrillic"
+                  }
+              ],
+    "glagolic":  [
+                     {
+                         "state":  "false"
+                     }
+                 ],
+    "backup":  {
+                   "enabled":  true,
+                   "backup_dir":  "Backups"
+               }
+}
